@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#0b0e14">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mapa de Liquidaciones Cripto</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0b0e14;color:#e6e9ef;font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:10px;max-width:1100px;margin:auto}
+h1{font-size:17px;margin-bottom:8px}
+h1 span{color:#8b93a7;font-weight:400;font-size:12px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+input,select,button{background:#161b26;color:#e6e9ef;border:1px solid #2a3142;border-radius:8px;padding:8px 10px;font-size:14px}
+input{width:120px;text-transform:uppercase}
+button{background:#2563eb;border-color:#2563eb;font-weight:600;cursor:pointer}
+label.chk{display:flex;align-items:center;gap:4px;font-size:12px;color:#8b93a7}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:8px}
+.st{background:#121722;border:1px solid #1f2533;border-radius:8px;padding:6px 8px}
+.st b{display:block;font-size:15px}
+.st small{color:#8b93a7;font-size:11px}
+#wrap{position:relative;background:#0d0820;border:1px solid #1f2533;border-radius:10px;overflow:hidden;touch-action:none}
+canvas{display:block;width:100%}
+#tip{position:absolute;pointer-events:none;background:rgba(10,12,20,.92);border:1px solid #2a3142;border-radius:6px;padding:5px 7px;font-size:12px;display:none;white-space:nowrap;z-index:2}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#8b93a7;margin:6px 2px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.card{background:#121722;border:1px solid #1f2533;border-radius:10px;padding:8px 10px}
+.card h3{font-size:13px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td{padding:3px 2px;border-top:1px solid #1c2230}
+td:nth-child(n+2){text-align:right}
+.up{color:#22c55e}.dn{color:#ff4d6d}.mut{color:#8b93a7}
+#msg{font-size:12px;color:#8b93a7;margin:4px 2px;min-height:16px}
+.note{font-size:11px;color:#6b7386;margin-top:10px;line-height:1.5}
+</style>
+</head>
+<body>
+<h1>🔥 Mapa de Liquidaciones <span>· Binance Futuros</span></h1>
+
+<div class="bar">
+  <input id="sym" list="syms" value="BTCUSDT" autocomplete="off">
+  <datalist id="syms">
+    <option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>XRPUSDT</option>
+    <option>BNBUSDT</option><option>DOGEUSDT</option><option>ADAUSDT</option><option>AVAXUSDT</option>
+    <option>LINKUSDT</option><option>SUIUSDT</option><option>LTCUSDT</option><option>PEPEUSDT</option>
+  </datalist>
+  <select id="per" title="Temporalidad">
+    <option value="5m">5m (~1,7 días)</option>
+    <option value="15m" selected>15m (~5 días)</option>
+    <option value="1h">1h (~3 sem.)</option>
+    <option value="4h">4h (~1 mes)</option>
+  </select>
+  <select id="zoom" title="Rango de precio">
+    <option value="0.04">±4%</option>
+    <option value="0.08" selected>±8%</option>
+    <option value="0.15">±15%</option>
+    <option value="0.25">±25%</option>
+  </select>
+  <button id="go">Cargar</button>
+  <label class="chk"><input type="checkbox" id="auto" style="width:auto" checked> Auto 60s</label>
+</div>
+
+<div class="stats">
+  <div class="st"><small>Precio</small><b id="sPrice">–</b></div>
+  <div class="st"><small>Open Interest</small><b id="sOI">–</b></div>
+  <div class="st"><small>Funding</small><b id="sFund">–</b></div>
+  <div class="st"><small>Cuentas Long / Short</small><b id="sLS">–</b></div>
+</div>
+
+<div id="wrap"><canvas id="cv"></canvas><div id="tip"></div></div>
+<div class="legend">
+  <span><i style="background:linear-gradient(90deg,#3b0f70,#21918c,#5ec962,#fde725)"></i>Intensidad liquidaciones (amarillo = más)</span>
+  <span><i style="background:#ff4d6d"></i>Liq. de LONGS (debajo)</span>
+  <span><i style="background:#22c55e"></i>Liq. de SHORTS (arriba)</span>
+</div>
+<div id="msg"></div>
+
+<div class="grid">
+  <div class="card"><h3 class="up">▲ Zonas de liquidación de SHORTS</h3><table id="tShort"></table></div>
+  <div class="card"><h3 class="dn">▼ Zonas de liquidación de LONGS</h3><table id="tLong"></table></div>
+  <div class="card"><h3>🧱 Muros de venta (order book)</h3><table id="tAsk"></table></div>
+  <div class="card"><h3>🧱 Muros de compra (order book)</h3><table id="tBid"></table></div>
+</div>
+
+<p class="note">
+<b>Cómo funciona:</b> Binance no publica dónde están las liquidaciones, así que se <b>estiman</b>: cada vez que sube el Open Interest se asume que se abrieron posiciones nuevas al precio de esa vela, repartidas en long/short según el volumen comprador/vendedor y en apalancamientos 5x‑100x. Se calcula su precio de liquidación y se borran cuando el precio ya pasó por ahí. Cuando baja el OI se reducen en proporción.<br>
+Las zonas amarillas son "imanes" de precio frecuentes, pero <b>no es consejo financiero</b>. Los muros del order book pueden retirarse en cualquier momento.
+</p>
+
+<script>
+const API = 'https://fapi.binance.com';
+const LEVS = [[5,.10],[10,.25],[25,.30],[50,.25],[100,.10]]; // apalancamiento, peso
+const MMR = 0.004;   // margen de mantenimiento aprox.
+const NB = 180;      // filas de precio
+const PMS = {'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5};
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), tip = $('tip');
+let D = null, timer = null, busy = false;
+
+async function api(path){
+  const r = await fetch(API + path);
+  const t = await r.text();
+  if(!r.ok){ let m=t; try{m=JSON.parse(t).msg}catch(e){} throw new Error(m || r.status); }
+  return JSON.parse(t);
+}
+const fmtUsd = v => { const a=Math.abs(v);
+  return '$' + (a>=1e9?(v/1e9).toFixed(2)+'B':a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e3?(v/1e3).toFixed(0)+'K':v.toFixed(0)); };
+const dec = p => p>=1000?1:p>=100?2:p>=1?3:p>=0.01?5:8;
+const fmtP = p => p.toLocaleString('es-ES',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)});
+
+async function load(){
+  if(busy) return; busy = true;
+  const sym = $('sym').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  const per = $('per').value, zoom = +$('zoom').value, P = PMS[per];
+  $('msg').textContent = 'Cargando ' + sym + '…';
+  try{
+    const [kl, oi, prem, ls, depth] = await Promise.all([
+      api(`/fapi/v1/klines?symbol=${sym}&interval=${per}&limit=500`),
+      api(`/futures/data/openInterestHist?symbol=${sym}&period=${per}&limit=500`),
+      api(`/fapi/v1/premiumIndex?symbol=${sym}`),
+      api(`/futures/data/globalLongShortAccountRatio?symbol=${sym}&period=5m&limit=1`).catch(()=>[]),
+      api(`/fapi/v1/depth?symbol=${sym}&limit=1000`).catch(()=>null),
+    ]);
+    D = compute(kl, oi, P, zoom);
+    D.sym = sym; D.prem = prem; D.depth = depth;
+    stats(prem, oi, ls);
+    tables();
+    draw();
+    $('msg').textContent = `${sym} · ${per} · actualizado ${new Date().toLocaleTimeString('es-ES')}`;
+  }catch(e){
+    $('msg').innerHTML = '<span class="dn">Error: ' + e.message + '</span> (¿símbolo correcto? ej. BTCUSDT)';
+  }
+  busy = false;
+}
+
+function compute(kl, oi, P, zoom){
+  const K = kl.map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],tb:+k[9]}));
+  const oiMap = new Map(oi.map(x=>[x.timestamp, +x.sumOpenInterestValue]));
+  // solo velas con OI disponible (OI hist llega hasta 30 días)
+  const first = Math.min(...oi.map(x=>x.timestamp));
+  const C = K.filter(k=>k.t >= first);
+  const last = C[C.length-1].c;
+  let lo = Math.min(last*(1-zoom), ...C.map(k=>k.l));
+  let hi = Math.max(last*(1+zoom), ...C.map(k=>k.h));
+  const pad = (hi-lo)*0.02; lo -= pad; hi += pad;
+  const step = (hi-lo)/NB, bin = p => Math.floor((p-lo)/step);
+  const L = new Float64Array(NB), S = new Float64Array(NB);
+  const heat = [];
+  for(const k of C){
+    // 1) liquidar lo que el precio tocó
+    for(let i=0;i<NB;i++){
+      const mid = lo + (i+.5)*step;
+      if(L[i] && k.l <= mid) L[i] = 0;
+      if(S[i] && k.h >= mid) S[i] = 0;
+    }
+    // 2) cambios de OI
+    const a = oiMap.get(k.t), b = oiMap.get(k.t+P);
+    if(a != null && b != null && a > 0){
+      const d = b - a;
+      if(d > 0){
+        const e = (k.o+k.h+k.l+k.c)/4;
+        let lsh = k.v>0 ? k.tb/k.v : .5; lsh = Math.min(.7, Math.max(.3, lsh));
+        for(const [lev,w] of LEVS){
+          let i = bin(e*(1-1/lev+MMR)); if(i>=0&&i<NB) L[i] += d*lsh*w;
+          i = bin(e*(1+1/lev-MMR));     if(i>=0&&i<NB) S[i] += d*(1-lsh)*w;
+        }
+      } else {
+        const f = b/a; for(let i=0;i<NB;i++){ L[i]*=f; S[i]*=f; }
+      }
+    }
+    const h = new Float32Array(NB); for(let i=0;i<NB;i++) h[i] = L[i]+S[i];
+    heat.push(h);
+  }
+  return {C, lo, hi, step, L, S, heat, last};
+}
+
+function stats(prem, oi, ls){
+  const mark = +prem.markPrice, f = +prem.lastFundingRate*100;
+  $('sPrice').textContent = fmtP(mark);
+  const o = oi[oi.length-1], o0 = oi[Math.max(0,oi.length-97)];
+  const ch = (o.sumOpenInterestValue/o0.sumOpenInterestValue-1)*100;
+  $('sOI').innerHTML = fmtUsd(+o.sumOpenInterestValue) + ` <small class="${ch>=0?'up':'dn'}">${ch>=0?'+':''}${ch.toFixed(1)}%</small>`;
+  $('sFund').innerHTML = `<span class="${f>=0?'up':'dn'}">${f.toFixed(4)}%</span>`;
+  if(ls[0]){ const la = ls[0].longAccount*100;
+    $('sLS').innerHTML = `<span class="up">${la.toFixed(0)}%</span> / <span class="dn">${(100-la).toFixed(0)}%</span>`;
+  } else $('sLS').textContent = '–';
+}
+
+// agrupa filas vecinas y devuelve las zonas más cargadas
+function clusters(arr, below){
+  const {lo, step, last} = D, out = [];
+  const sm = Array.from(arr, (v,i)=> (arr[i-1]||0) + v + (arr[i+1]||0));
+  for(let i=0;i<NB;i++){
+    const p = lo+(i+.5)*step;
+    if(below ? p>=last : p<=last) continue;
+    if(sm[i] > 0 && sm[i] >= (sm[i-1]||0) && sm[i] > (sm[i+1]||0)) out.push({p, v:sm[i]});
+  }
+  return out.sort((a,b)=>b.v-a.v).slice(0,6).sort((a,b)=> below ? b.p-a.p : a.p-b.p);
+}
+function walls(side){
+  if(!D.depth) return [];
+  const last = D.last, g = last*0.001, m = new Map();
+  for(const [ps,qs] of D.depth[side]){ const p=+ps, k=Math.round(p/g)*g; m.set(k,(m.get(k)||0)+p*qs); }
+  return [...m].map(([p,v])=>({p,v})).sort((a,b)=>b.v-a.v).slice(0,6).sort((a,b)=> side==='bids'? b.p-a.p : a.p-b.p);
+}
+function rows(list, cls){
+  if(!list.length) return '<tr><td class="mut">Sin datos en el rango</td></tr>';
+  return '<tr class="mut"><td>Precio</td><td>Distancia</td><td>Volumen</td></tr>' + list.map(x=>{
+    const d = (x.p/D.last-1)*100;
+    return `<tr><td>${fmtP(x.p)}</td><td class="${cls}">${d>=0?'+':''}${d.toFixed(2)}%</td><td>${fmtUsd(x.v)}</td></tr>`;
+  }).join('');
+}
+function tables(){
+  $('tShort').innerHTML = rows(clusters(D.S,false),'up');
+  $('tLong').innerHTML  = rows(clusters(D.L,true),'dn');
+  $('tAsk').innerHTML   = rows(walls('asks'),'up');
+  $('tBid').innerHTML   = rows(walls('bids'),'dn');
+}
+
+// viridis
+const STOPS = [[0,13,8,35],[.2,59,15,112],[.45,33,145,140],[.7,94,201,98],[1,253,231,37]];
+function cmap(t){
+  for(let i=1;i<STOPS.length;i++) if(t<=STOPS[i][0]){
+    const a=STOPS[i-1], b=STOPS[i], f=(t-a[0])/(b[0]-a[0]);
+    return [a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f, a[3]+(b[3]-a[3])*f];
+  }
+  return STOPS[STOPS.length-1].slice(1);
+}
+
+let G = {};
+function draw(){
+  if(!D) return;
+  const dpr = window.devicePixelRatio||1, W = cv.parentElement.clientWidth;
+  const H = Math.round(Math.min(Math.max(window.innerHeight*0.55, 320), 620));
+  cv.width = W*dpr; cv.height = H*dpr; cv.style.height = H+'px';
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const AW = 62, HW = Math.min(90, W*0.18), PW = W - AW - HW;
+  const {C, lo, hi, heat, L, S, last} = D, n = C.length;
+  const y = p => (hi-p)/(hi-lo)*H;
+  G = {W,H,AW,HW,PW,y};
+
+  ctx.fillStyle = '#0d0820'; ctx.fillRect(0,0,W,H);
+  // heatmap (escala por percentil 98 para buen contraste)
+  const vals = []; for(const h of heat) for(const v of h) if(v>0) vals.push(v);
+  vals.sort((a,b)=>a-b);
+  const sc = vals.length ? vals[Math.floor(vals.length*.985)] : 1;
+  const off = document.createElement('canvas'); off.width = n; off.height = NB;
+  const oc = off.getContext('2d'), img = oc.createImageData(n, NB);
+  for(let c=0;c<n;c++) for(let b=0;b<NB;b++){
+    const t = Math.min(1, Math.pow(heat[c][b]/sc, 0.85)), [r,g,bl] = cmap(t), o = ((NB-1-b)*n + c)*4;
+    img.data[o]=r; img.data[o+1]=g; img.data[o+2]=bl; img.data[o+3]=255;
+  }
+  oc.putImageData(img,0,0);
+  ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, PW, H);
+
+  // grid + eje
+  ctx.font = '11px system-ui'; ctx.textBaseline = 'middle';
+  const ticks = 8;
+  for(let i=0;i<=ticks;i++){
+    const p = lo + (hi-lo)*i/ticks, yy = y(p);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.beginPath(); ctx.moveTo(0,yy); ctx.lineTo(PW+HW,yy); ctx.stroke();
+    ctx.fillStyle = '#8b93a7'; ctx.fillText(fmtP(p), PW+HW+4, Math.min(H-6,Math.max(6,yy)));
+  }
+  // velas
+  const cw = PW/n;
+  for(let i=0;i<n;i++){
+    const k = C[i], x = i*cw + cw/2, up = k.c >= k.o;
+    ctx.strokeStyle = ctx.fillStyle = up ? '#e8fff0' : '#ff9db0';
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y(k.h)); ctx.lineTo(x, y(k.l)); ctx.stroke();
+    const bw = Math.max(1, cw*0.7), y1 = y(Math.max(k.o,k.c)), y2 = y(Math.min(k.o,k.c));
+    ctx.fillRect(x-bw/2, y1, bw, Math.max(1, y2-y1));
+  }
+  // histograma lateral
+  ctx.fillStyle = '#10131c'; ctx.fillRect(PW, 0, HW, H);
+  let mx = 0; for(let i=0;i<NB;i++) mx = Math.max(mx, L[i]+S[i]);
+  const rh = H/NB;
+  for(let i=0;i<NB;i++){
+    const yy = y(lo+(i+1)*D.step);
+    if(L[i]>0){ ctx.fillStyle = '#ff4d6d'; ctx.fillRect(PW, yy, L[i]/mx*HW, Math.max(1,rh-.3)); }
+    if(S[i]>0){ ctx.fillStyle = '#22c55e'; ctx.fillRect(PW + L[i]/mx*HW, yy, S[i]/mx*HW, Math.max(1,rh-.3)); }
+  }
+  // precio actual
+  const yp = y(last);
+  ctx.setLineDash([4,3]); ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(0,yp); ctx.lineTo(PW+HW,yp); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#2563eb'; ctx.fillRect(PW+HW, yp-9, AW, 18);
+  ctx.fillStyle = '#fff'; ctx.fillText(fmtP(last), PW+HW+4, yp);
+}
+
+function showTip(ev){
+  if(!D) return;
+  const r = cv.getBoundingClientRect(), x = ev.clientX - r.left, yy = ev.clientY - r.top;
+  if(x<0||yy<0||x>r.width||yy>r.height){ tip.style.display='none'; return; }
+  const p = D.hi - yy/G.H*(D.hi-D.lo), b = Math.floor((p-D.lo)/D.step);
+  if(b<0||b>=NB) return;
+  const d = (p/D.last-1)*100;
+  let h = `<b>${fmtP(p)}</b> <span class="${d>=0?'up':'dn'}">(${d>=0?'+':''}${d.toFixed(2)}%)</span><br>`;
+  if(x < G.PW){
+    const c = Math.min(D.C.length-1, Math.floor(x/G.PW*D.C.length)), k = D.C[c];
+    h += `<span class="mut">${new Date(k.t).toLocaleString('es-ES',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span> · ${fmtUsd(D.heat[c][b])}<br>`;
+  }
+  h += `<span class="dn">Longs ahora: ${fmtUsd(D.L[b])}</span><br><span class="up">Shorts ahora: ${fmtUsd(D.S[b])}</span>`;
+  tip.innerHTML = h; tip.style.display = 'block';
+  const tw = tip.offsetWidth;
+  tip.style.left = (x + 12 + tw > r.width ? x - tw - 12 : x + 12) + 'px';
+  tip.style.top = Math.max(0, yy - 40) + 'px';
+}
+cv.addEventListener('pointermove', showTip);
+cv.addEventListener('pointerdown', showTip);
+cv.addEventListener('pointerleave', ()=> tip.style.display='none');
+
+function setAuto(){ clearInterval(timer); if($('auto').checked) timer = setInterval(load, 60000); }
+$('go').onclick = load;
+$('sym').addEventListener('keydown', e=>{ if(e.key==='Enter') load(); });
+$('per').onchange = load; $('zoom').onchange = load; $('auto').onchange = setAuto;
+window.addEventListener('resize', draw);
+const q = new URLSearchParams(location.search).get('s'); if(q) $('sym').value = q.toUpperCase();
+setAuto(); load();
+</script>
+</body>
+</html>
