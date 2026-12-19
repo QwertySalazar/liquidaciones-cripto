@@ -24,6 +24,24 @@ input,select,button{background:#161b26;color:#e6e9ef;border:1px solid #2a3142;bo
 .it:active,.it:hover{background:#161b26}
 .it b{font-size:15px}.it small{color:#8b93a7;font-size:11px;display:block}
 .it .r{text-align:right}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;background:#121722;border-color:#1f2533;color:#8b93a7}
+.tabs button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+#ana{margin-top:8px;border-color:#3b3f1a}
+#ana p{font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0}
+@media(max-width:640px){.kpis{grid-template-columns:1fr 1fr}}
+.kpis div{background:#0d111a;border-radius:8px;padding:6px 8px}
+.kpis small{display:block;color:#8b93a7;font-size:11px}.kpis b{font-size:14px}
+tr.zr{cursor:pointer}tr.zr:hover,tr.zr.sel{background:#1b2232}
+.ri{background:#121722;border:1px solid #1f2533;border-radius:10px;padding:9px 10px;margin-bottom:6px;cursor:pointer}
+.ri:active,.ri:hover{border-color:#2563eb}
+.ri .l1,.ri .l2{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.ri .l2{font-size:12px;color:#8b93a7;margin-top:3px}
+.ri b{font-size:15px}
+.tag{font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px}
+.tag.L{background:#3a1220;color:#ff4d6d}.tag.S{background:#0f2e1c;color:#22c55e}
+.fz{display:inline-block;height:5px;border-radius:3px;background:#fde725;vertical-align:middle;margin-left:4px}
 button{background:#2563eb;border-color:#2563eb;font-weight:600;cursor:pointer}
 label.chk{display:flex;align-items:center;gap:4px;font-size:12px;color:#8b93a7}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:8px}
@@ -49,7 +67,22 @@ td:nth-child(n+2){text-align:right}
 </head>
 <body>
 <h1>🔥 Mapa de Liquidaciones <span>· Binance Futuros</span></h1>
+<div class="tabs"><button id="tMap" class="on">📊 Mapa</button><button id="tRad">📡 Radar</button></div>
 
+<div id="vRadar" style="display:none">
+  <div class="bar">
+    <select id="rN"><option value="30">Top 30</option><option value="60" selected>Top 60</option><option value="100">Top 100</option></select>
+    <select id="rPer"><option value="15m" selected>15m</option><option value="1h">1h</option></select>
+    <select id="rDist"><option value="1.5">a menos de 1,5%</option><option value="3" selected>a menos de 3%</option><option value="5">a menos de 5%</option></select>
+    <select id="rSide"><option value="">Longs y shorts</option><option value="L">Solo longs ▼</option><option value="S">Solo shorts ▲</option></select>
+    <button id="rGo">Escanear</button>
+  </div>
+  <div id="rProg" class="mut" style="font-size:12px;margin:2px 2px 6px"></div>
+  <div id="rList"></div>
+  <p class="note">El radar busca, entre las criptos con más volumen, las que tienen una zona fuerte de liquidaciones cerca del precio. La <b>fuerza</b> combina el tamaño de la zona (en % del Open Interest) con lo cerca que está. Toca una para ver el mapa y el análisis completo.</p>
+</div>
+
+<div id="vMap">
 <div class="bar">
   <input id="sym" type="hidden" value="BTCUSDT">
   <button id="symBtn" class="symbtn">🔍 <span id="symTxt">BTC</span> ▾</button>
@@ -84,8 +117,10 @@ td:nth-child(n+2){text-align:right}
 </div>
 <div id="msg"></div>
 
+<div class="card" id="ana"></div>
+
 <div class="grid">
-  <div class="card"><h3 class="up">▲ Zonas de liquidación de SHORTS</h3><table id="tShort"></table></div>
+  <div class="card"><h3 class="up">▲ Zonas de liquidación de SHORTS <small class="mut">(toca una para analizarla)</small></h3><table id="tShort"></table></div>
   <div class="card"><h3 class="dn">▼ Zonas de liquidación de LONGS</h3><table id="tLong"></table></div>
   <div class="card"><h3>🧱 Muros de venta (order book)</h3><table id="tAsk"></table></div>
   <div class="card"><h3>🧱 Muros de compra (order book)</h3><table id="tBid"></table></div>
@@ -93,8 +128,10 @@ td:nth-child(n+2){text-align:right}
 
 <p class="note">
 <b>Cómo funciona:</b> Binance no publica dónde están las liquidaciones, así que se <b>estiman</b>: cada vez que sube el Open Interest se asume que se abrieron posiciones nuevas al precio de esa vela, repartidas en long/short según el volumen comprador/vendedor y en apalancamientos 5x‑100x. Se calcula su precio de liquidación y se borran cuando el precio ya pasó por ahí. Cuando baja el OI se reducen en proporción.<br>
-Las zonas amarillas son "imanes" de precio frecuentes, pero <b>no es consejo financiero</b>. Los muros del order book pueden retirarse en cualquier momento.
+Las zonas amarillas son "imanes" de precio frecuentes, pero <b>no es consejo financiero</b>. Los muros del order book pueden retirarse en cualquier momento.<br>
+<b>Rebote estimado:</b> se buscan en el histórico de esa misma cripto las veces que el precio barrió una zona de tamaño parecido y se mide cuánto rebotó después. Es una estadística del pasado reciente, no una garantía.
 </p>
+</div>
 
 <div id="srch">
   <div class="srow"><input id="q" placeholder="Buscar cripto (ej. SOL, PEPE…)" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="cls">✕</button></div>
@@ -109,7 +146,7 @@ const NB = 180;      // filas de precio
 const PMS = {'5m':3e5,'15m':9e5,'1h':36e5,'4h':144e5};
 const $ = id => document.getElementById(id);
 const cv = $('cv'), ctx = cv.getContext('2d'), tip = $('tip');
-let D = null, timer = null, busy = false;
+let D = null, timer = null, busy = false, again = false, pendingZone = null;
 
 async function api(path){
   const r = await fetch(API + path);
@@ -123,7 +160,7 @@ const dec = p => p>=1000?1:p>=100?2:p>=1?3:p>=0.01?5:8;
 const fmtP = p => p.toLocaleString('es-ES',{minimumFractionDigits:dec(p),maximumFractionDigits:dec(p)});
 
 async function load(){
-  if(busy) return; busy = true;
+  if(busy){ again = true; return; } busy = true;
   const sym = $('sym').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
   const per = $('per').value, zoom = +$('zoom').value, P = PMS[per];
   $('msg').textContent = 'Cargando ' + sym + '…';
@@ -135,8 +172,15 @@ async function load(){
       api(`/futures/data/globalLongShortAccountRatio?symbol=${sym}&period=5m&limit=1`).catch(()=>[]),
       api(`/fapi/v1/depth?symbol=${sym}&limit=1000`).catch(()=>null),
     ]);
+    const prev = D && D.sym===sym && D.sel ? {side:D.sel.side, p:D.sel.p} : pendingZone;
+    pendingZone = null;
     D = compute(kl, oi, P, zoom);
     D.sym = sym; D.prem = prem; D.depth = depth;
+    D.zL = zones(D,'L'); D.zS = zones(D,'S');
+    // mantener la zona elegida (o la que venía del radar); si no, la más relevante
+    const cand = prev ? [...D.zL, ...D.zS].filter(z=>z.side===prev.side).sort((a,b)=>Math.abs(a.p-prev.p)-Math.abs(b.p-prev.p))[0] : null;
+    D.sel = (cand && Math.abs(cand.p/prev.p-1) < 0.01) ? cand : bestZone(D);
+    if(D.sel){ const all = D.sel.side==='L'?D.zL:D.zS; D.sel = all.find(z=>z.p===D.sel.p) || D.sel; }
     stats(prem, oi, ls);
     tables();
     draw();
@@ -144,7 +188,7 @@ async function load(){
   }catch(e){
     $('msg').innerHTML = '<span class="dn">Error: ' + e.message + '</span> (¿símbolo correcto? ej. BTCUSDT)';
   }
-  busy = false;
+  busy = false; if(again){ again = false; load(); }
 }
 
 function compute(kl, oi, P, zoom){
@@ -159,16 +203,21 @@ function compute(kl, oi, P, zoom){
   const pad = (hi-lo)*0.02; lo -= pad; hi += pad;
   const step = (hi-lo)/NB, bin = p => Math.floor((p-lo)/step);
   const L = new Float64Array(NB), S = new Float64Array(NB);
-  const heat = [];
-  for(const k of C){
-    // 1) liquidar lo que el precio tocó
+  const heat = [], ev = [];
+  let curOI = +oi[0].sumOpenInterestValue;
+  C.forEach((k, ci) => {
+    // 1) liquidar lo que el precio tocó (y guardar el evento para el histórico de rebotes)
+    let lu=0, lp=0, su=0, sp=0;
     for(let i=0;i<NB;i++){
       const mid = lo + (i+.5)*step;
-      if(L[i] && k.l <= mid) L[i] = 0;
-      if(S[i] && k.h >= mid) S[i] = 0;
+      if(L[i] && k.l <= mid){ lu += L[i]; lp += L[i]*mid; L[i] = 0; }
+      if(S[i] && k.h >= mid){ su += S[i]; sp += S[i]*mid; S[i] = 0; }
     }
+    if(lu > curOI*1e-5) ev.push({i:ci, side:'L', usd:lu, pz:lp/lu, r:lu/curOI});
+    if(su > curOI*1e-5) ev.push({i:ci, side:'S', usd:su, pz:sp/su, r:su/curOI});
     // 2) cambios de OI
     const a = oiMap.get(k.t), b = oiMap.get(k.t+P);
+    if(b != null) curOI = b;
     if(a != null && b != null && a > 0){
       const d = b - a;
       if(d > 0){
@@ -184,8 +233,61 @@ function compute(kl, oi, P, zoom){
     }
     const h = new Float32Array(NB); for(let i=0;i<NB;i++) h[i] = L[i]+S[i];
     heat.push(h);
+  });
+  // qué pasó después de cada barrida: rebote máximo en las H velas siguientes y cuánto se pasó de la zona
+  const n = C.length, out = [];
+  for(const e of ev){
+    if(e.i + HFWD >= n) continue;
+    const k = C[e.i];
+    let ext = k.c, sw = e.side==='L' ? k.l : k.h;
+    for(let j=e.i+1;j<=e.i+HFWD;j++){
+      if(e.side==='L'){ ext = Math.max(ext, C[j].h); if(j<=e.i+3) sw = Math.min(sw, C[j].l); }
+      else            { ext = Math.min(ext, C[j].l); if(j<=e.i+3) sw = Math.max(sw, C[j].h); }
+    }
+    e.bounce = e.side==='L' ? ext/e.pz-1 : 1-ext/e.pz;
+    e.over = Math.max(0, e.side==='L' ? 1-sw/e.pz : sw/e.pz-1);
+    out.push(e);
   }
-  return {C, lo, hi, step, L, S, heat, last};
+  const lastOI = +oi[oi.length-1].sumOpenInterestValue;
+  return {C, lo, hi, step, L, S, heat, last, ev:out, oi:lastOI, P};
+}
+
+// ---- zonas y estimación de rebote ----
+const HFWD = 12;   // velas que se miran tras tocar la zona
+function zones(M, side, maxN=6){
+  const arr = side==='L' ? M.L : M.S, below = side==='L', {lo, step, last} = M, peaks = [];
+  const sm = Array.from(arr, (v,i)=> (arr[i-1]||0) + v + (arr[i+1]||0));
+  for(let i=0;i<NB;i++){
+    const p = lo+(i+.5)*step;
+    if(below ? p>=last : p<=last) continue;
+    if(sm[i] > 0 && sm[i] >= (sm[i-1]||0) && sm[i] > (sm[i+1]||0)){
+      let v = 0; for(let j=0;j<NB;j++){ const q = lo+(j+.5)*step; if(Math.abs(q/p-1) <= 0.004) v += arr[j]; }
+      peaks.push({p, v});
+    }
+  }
+  peaks.sort((a,b)=>b.v-a.v);
+  const z = [];
+  for(const pk of peaks){ if(z.every(x=>Math.abs(x.p/pk.p-1) > 0.008)) z.push(pk); if(z.length>=maxN) break; }
+  return z.map(x=>({...x, side, dist:(x.p/last-1)*100, pct:x.v/M.oi*100, est:estimate(M, side, x.v/M.oi)}))
+          .sort((a,b)=> below ? b.p-a.p : a.p-b.p);
+}
+const quant = (a,q) => { if(!a.length) return 0; const s=[...a].sort((x,y)=>x-y), i=(s.length-1)*q, f=Math.floor(i);
+  return s[f] + (s[Math.min(f+1,s.length-1)]-s[f])*(i-f); };
+// busca en el histórico de ESTA cripto barridas de tamaño parecido y mira cuánto rebotó
+function estimate(M, side, r){
+  let pool = M.ev.filter(e=>e.side===side);
+  if(pool.length < 8) pool = M.ev;
+  if(pool.length < 4) return null;
+  const lr = Math.log(r);
+  const near = pool.map(e=>({e, d:Math.abs(Math.log(e.r)-lr)})).sort((a,b)=>a.d-b.d).slice(0, Math.min(15, pool.length)).map(x=>x.e);
+  const b = near.map(e=>e.bounce*100), o = near.map(e=>e.over*100);
+  return {med:quant(b,.5), p25:quant(b,.25), p75:quant(b,.75), over:quant(o,.5), over75:quant(o,.75),
+          win:b.filter(x=>x>0.5).length/b.length*100, n:near.length};
+}
+function bestZone(M, maxDist=99){
+  const all = [...zones(M,'L'), ...zones(M,'S')].filter(z=>Math.abs(z.dist)<=maxDist);
+  all.forEach(z=> z.score = z.pct / Math.max(Math.abs(z.dist), 0.15));
+  return all.sort((a,b)=>b.score-a.score)[0] || null;
 }
 
 function stats(prem, oi, ls){
@@ -200,17 +302,6 @@ function stats(prem, oi, ls){
   } else $('sLS').textContent = '–';
 }
 
-// agrupa filas vecinas y devuelve las zonas más cargadas
-function clusters(arr, below){
-  const {lo, step, last} = D, out = [];
-  const sm = Array.from(arr, (v,i)=> (arr[i-1]||0) + v + (arr[i+1]||0));
-  for(let i=0;i<NB;i++){
-    const p = lo+(i+.5)*step;
-    if(below ? p>=last : p<=last) continue;
-    if(sm[i] > 0 && sm[i] >= (sm[i-1]||0) && sm[i] > (sm[i+1]||0)) out.push({p, v:sm[i]});
-  }
-  return out.sort((a,b)=>b.v-a.v).slice(0,6).sort((a,b)=> below ? b.p-a.p : a.p-b.p);
-}
 function walls(side){
   if(!D.depth) return [];
   const last = D.last, g = last*0.001, m = new Map();
@@ -224,11 +315,53 @@ function rows(list, cls){
     return `<tr><td>${fmtP(x.p)}</td><td class="${cls}">${d>=0?'+':''}${d.toFixed(2)}%</td><td>${fmtUsd(x.v)}</td></tr>`;
   }).join('');
 }
+const pc = (v, s=true) => `${s && v>=0?'+':''}${v.toFixed(2)}%`;
+function zoneRows(list, cls){
+  if(!list.length) return '<tr><td class="mut">Sin zonas en el rango</td></tr>';
+  return '<tr class="mut"><td>Precio</td><td>Dist.</td><td>Volumen</td><td>Rebote est.</td></tr>' + list.map((z,i)=>
+    `<tr class="zr${D.sel===z?' sel':''}" data-side="${z.side}" data-i="${i}"><td>${fmtP(z.p)}</td><td class="${cls}">${pc(z.dist)}</td><td>${fmtUsd(z.v)}</td>
+     <td>${z.est ? (z.est.med>=0.3 ? `<b class="${z.side==='L'?'up':'dn'}">${pc(z.est.med*(z.side==='L'?1:-1))}</b>` : '<span class="mut">débil</span>') : '–'}</td></tr>`).join('');
+}
 function tables(){
-  $('tShort').innerHTML = rows(clusters(D.S,false),'up');
-  $('tLong').innerHTML  = rows(clusters(D.L,true),'dn');
+  $('tShort').innerHTML = zoneRows(D.zS,'up');
+  $('tLong').innerHTML  = zoneRows(D.zL,'dn');
   $('tAsk').innerHTML   = rows(walls('asks'),'up');
   $('tBid').innerHTML   = rows(walls('bids'),'dn');
+  analysis();
+}
+document.addEventListener('click', e=>{
+  const tr = e.target.closest('.zr'); if(!tr || !D) return;
+  D.sel = (tr.dataset.side==='L' ? D.zL : D.zS)[+tr.dataset.i];
+  tables(); draw();
+  $('ana').scrollIntoView({behavior:'smooth', block:'center'});
+});
+const perTxt = P => { const m = P*HFWD/6e4; return m>=60 ? (m/60)+' h' : m+' min'; };
+function analysis(){
+  const z = D.sel, el = $('ana');
+  if(!z){ el.innerHTML = '<h3>🎯 Análisis de zona</h3><p class="mut">No hay zonas en el rango visible.</p>'; return; }
+  const L = z.side==='L', e = z.est, dir = L ? 1 : -1;
+  let h = `<h3>🎯 Análisis de zona · ${base(D.sym)}</h3>
+    <p><b class="${L?'dn':'up'}">${L?'▼ Liquidaciones de LONGS':'▲ Liquidaciones de SHORTS'}</b> en <b>${fmtP(z.p)}</b>
+    (${pc(z.dist)} del precio) · <b>${fmtUsd(z.v)}</b> <span class="mut">(${z.pct.toFixed(2)}% del OI)</span></p>`;
+  if(!e){ el.innerHTML = h + '<p class="mut">Todavía no hay historial suficiente para estimar el rebote.</p>'; return; }
+  const entry = z.p, stop = z.p*(1 - dir*(e.over75+0.2)/100), tp = z.p*(1 + dir*Math.max(e.med,0)/100);
+  const rr = e.med>0 ? e.med/(e.over75+0.2) : 0;
+  h += `<p style="margin-top:6px">Si el precio llega ahí, se espera que ${L?'caiga a barrer los longs y luego <b>rebote al alza</b>':'suba a barrer los shorts y luego <b>rechace a la baja</b>'}:</p>
+    <div class="kpis">
+      <div><small>Rebote típico</small><b class="${e.med<0.3?'mut':L?'up':'dn'}">${pc(e.med*dir)}</b></div>
+      <div><small>Rango probable</small><b>${pc(e.p25*dir)} / ${pc(e.p75*dir)}</b></div>
+      <div><small>Barrida típica</small><b>${pc(-e.over*dir)}</b></div>
+      <div><small>Rebotó >0,5%</small><b>${e.win.toFixed(0)}% de veces</b></div>
+    </div>
+    ${e.med<0.3 ? '<p class="dn" style="font-size:12.5px">⚠️ En esta cripto las barridas parecidas casi no rebotaron: no hay ventaja clara en esta zona.</p>' : ''}
+    <p class="mut" style="font-size:11.5px">Basado en ${e.n} barridas parecidas de ${base(D.sym)} en este periodo (rebote medido en las ${perTxt(D.P)} siguientes).</p>
+    <table style="margin-top:6px"><tr class="mut"><td>Plan orientativo (${L?'LONG':'SHORT'})</td><td>Precio</td><td>%</td></tr>
+      <tr><td>Entrada (en la zona)</td><td>${fmtP(entry)}</td><td>${pc(z.dist)}</td></tr>
+      <tr><td>Stop (tras la barrida)</td><td class="dn">${fmtP(stop)}</td><td>${pc((stop/entry-1)*100)}</td></tr>
+      <tr><td>Objetivo (rebote típico)</td><td class="up">${fmtP(tp)}</td><td>${pc((tp/entry-1)*100)}</td></tr>
+      <tr><td>Riesgo : beneficio</td><td colspan="2"><b class="${rr>=1.5?'up':rr>=1?'':'dn'}">1 : ${rr.toFixed(1)}</b></td></tr>
+    </table>`;
+  el.innerHTML = h;
 }
 
 // viridis
@@ -293,6 +426,18 @@ function draw(){
     if(L[i]>0){ ctx.fillStyle = '#ff4d6d'; ctx.fillRect(PW, yy, L[i]/mx*HW, Math.max(1,rh-.3)); }
     if(S[i]>0){ ctx.fillStyle = '#22c55e'; ctx.fillRect(PW + L[i]/mx*HW, yy, S[i]/mx*HW, Math.max(1,rh-.3)); }
   }
+  // zona elegida + objetivo de rebote
+  if(D.sel){
+    const z = D.sel, yz = y(z.p), col = z.side==='L' ? '#ff4d6d' : '#22c55e';
+    ctx.fillStyle = col + '33'; ctx.fillRect(0, y(z.p*1.004), PW+HW, Math.max(2, y(z.p*0.996)-y(z.p*1.004)));
+    ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(0,yz); ctx.lineTo(PW+HW,yz); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = col; ctx.fillRect(PW+HW, yz-9, AW, 18); ctx.fillStyle = '#000'; ctx.fillText('🎯'+fmtP(z.p), PW+HW+2, yz);
+    if(z.est && z.est.med>0){
+      const yt = y(z.p*(1 + (z.side==='L'?1:-1)*z.est.med/100));
+      ctx.setLineDash([2,4]); ctx.strokeStyle = '#fde725'; ctx.beginPath(); ctx.moveTo(PW*0.6,yt); ctx.lineTo(PW+HW,yt); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = '#fde725'; ctx.fillText('objetivo rebote', PW*0.6, yt-8);
+    }
+  }
   // precio actual
   const yp = y(last);
   ctx.setLineDash([4,3]); ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(0,yp); ctx.lineTo(PW+HW,yp); ctx.stroke(); ctx.setLineDash([]);
@@ -335,12 +480,8 @@ async function openSearch(){
   $('srch').classList.add('on'); $('q').value = ''; $('q').focus();
   if(!ALL.length){
     $('list').innerHTML = '<p class="mut" style="padding:10px">Cargando criptos…</p>';
-    try{
-      const t = await api('/fapi/v1/ticker/24hr');
-      ALL = t.filter(x=>/^[A-Z0-9]+USDT$/.test(x.symbol) && +x.quoteVolume>0 && x.closeTime > Date.now()-864e5)
-             .map(x=>({s:x.symbol, p:+x.lastPrice, ch:+x.priceChangePercent, v:+x.quoteVolume}))
-             .sort((a,b)=>b.v-a.v);
-    }catch(e){ $('list').innerHTML = '<p class="dn" style="padding:10px">No se pudo cargar la lista</p>'; return; }
+    try{ await loadTickers(); }
+    catch(e){ $('list').innerHTML = '<p class="dn" style="padding:10px">No se pudo cargar la lista</p>'; return; }
   }
   renderList();
 }
@@ -359,6 +500,90 @@ $('cls').onclick = closeSearch;
 $('q').addEventListener('input', renderList);
 $('q').addEventListener('keydown', e=>{ if(e.key==='Enter'){ const f=$('list').querySelector('.it'); if(f) f.click(); } if(e.key==='Escape') closeSearch(); });
 $('list').addEventListener('click', e=>{ const it = e.target.closest('.it'); if(!it) return; setSym(it.dataset.s); closeSearch(); load(); });
+
+async function loadTickers(){
+  const [t, info] = await Promise.all([api('/fapi/v1/ticker/24hr'), api('/fapi/v1/exchangeInfo')]);
+  // solo criptos (Binance también lista acciones, oro, índices…)
+  const ok = new Set(info.symbols.filter(x=>x.underlyingType==='COIN' && x.contractType==='PERPETUAL' && x.status==='TRADING').map(x=>x.symbol));
+  ALL = t.filter(x=>ok.has(x.symbol) && /^[A-Z0-9]+USDT$/.test(x.symbol) && +x.quoteVolume>0)
+         .map(x=>({s:x.symbol, p:+x.lastPrice, ch:+x.priceChangePercent, v:+x.quoteVolume}))
+         .sort((a,b)=>b.v-a.v);
+}
+
+// ---- pestañas ----
+function tab(r){
+  $('vRadar').style.display = r ? '' : 'none'; $('vMap').style.display = r ? 'none' : '';
+  $('tRad').classList.toggle('on', r); $('tMap').classList.toggle('on', !r);
+  if(r && !R.length && !scanning) scan(); else if(!r) draw();
+}
+$('tMap').onclick = ()=>tab(false); $('tRad').onclick = ()=>tab(true);
+
+// ---- radar ----
+let R = [], scanning = false;
+const STABLE = /^(USDC|FDUSD|TUSD|BUSD|USDP|DAI|EUR|XUSD|USD1)USDT$/;
+async function scan(){
+  if(scanning) return; scanning = true; $('rGo').disabled = true;
+  const N = +$('rN').value, per = $('rPer').value, P = PMS[per];
+  R = []; renderRadar();
+  try{
+    $('rProg').textContent = 'Cargando lista de criptos…';
+    await loadTickers();
+    const syms = ALL.filter(x=>!STABLE.test(x.s)).slice(0, N);
+    let done = 0, idx = 0;
+    const worker = async () => {
+      while(idx < syms.length){
+        const t = syms[idx++];
+        try{
+          const [kl, oi] = await Promise.all([
+            api(`/fapi/v1/klines?symbol=${t.s}&interval=${per}&limit=499`),
+            api(`/futures/data/openInterestHist?symbol=${t.s}&period=${per}&limit=500`)]);
+          if(oi.length > 50){
+            const M = compute(kl, oi, P, 0.08);
+            const zs = [...zones(M,'L'), ...zones(M,'S')];
+            zs.forEach(z=> z.score = z.pct / Math.max(Math.abs(z.dist), 0.15));
+            if(zs.length) R.push({s:t.s, price:M.last, ch:t.ch, per, zs});
+          }
+        }catch(e){}
+        done++;
+        $('rProg').textContent = `Escaneando… ${done}/${syms.length}`;
+        if(done % 6 === 0) renderRadar();
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    $('rProg').textContent = `✅ ${syms.length} criptos escaneadas · ${new Date().toLocaleTimeString('es-ES')} · temporalidad ${per}`;
+  }catch(e){ $('rProg').innerHTML = '<span class="dn">Error: '+e.message+'</span>'; }
+  scanning = false; $('rGo').disabled = false;
+  renderRadar();
+}
+function renderRadar(){
+  const maxD = +$('rDist').value, side = $('rSide').value;
+  const items = [];
+  for(const r of R){
+    const z = r.zs.filter(z=>Math.abs(z.dist)<=maxD && (!side || z.side===side)).sort((a,b)=>b.score-a.score)[0];
+    if(z) items.push({r, z});
+  }
+  items.sort((a,b)=>b.z.score-a.z.score);
+  const top = items.length ? items[0].z.score : 1;
+  $('rList').innerHTML = items.length ? items.map(({r,z},i)=>{
+    const L = z.side==='L', e = z.est;
+    return `<div class="ri" data-i="${R.indexOf(r)}" data-side="${z.side}" data-p="${z.p}">
+      <div class="l1"><span><b>${base(r.s)}</b> <span class="mut">${fmtP(r.price)}</span></span>
+        <span class="tag ${z.side}">${L?'▼ LONGS':'▲ SHORTS'} ${pc(z.dist)}</span></div>
+      <div class="l2"><span>Zona ${fmtP(z.p)} · ${fmtUsd(z.v)} (${z.pct.toFixed(1)}% OI)</span>
+        <span>${e && e.med>=0.3 ? `rebote est. <b class="${L?'up':'dn'}" style="font-size:12px">${pc(e.med*(L?1:-1))}</b>` : '<span>rebote débil</span>'}</span></div>
+      <div class="l2"><span>Fuerza<span class="fz" style="width:${Math.max(4, z.score/top*90)}px"></span></span><span>${e?e.win.toFixed(0)+'% rebotó · '+e.n+' casos':''}</span></div>
+    </div>`; }).join('')
+    : `<p class="mut" style="padding:10px">${scanning ? 'Buscando…' : R.length ? 'Ninguna cripto tiene zonas dentro de esa distancia.' : ''}</p>`;
+}
+$('rGo').onclick = scan;
+$('rDist').onchange = renderRadar; $('rSide').onchange = renderRadar;
+$('rList').addEventListener('click', e=>{
+  const it = e.target.closest('.ri'); if(!it) return;
+  const r = R[+it.dataset.i];
+  pendingZone = {side: it.dataset.side, p: +it.dataset.p};
+  setSym(r.s); $('per').value = r.per; $('zoom').value = '0.08';
+  D = null; tab(false); load(); window.scrollTo(0,0);
+});
 
 let init = 'BTCUSDT'; try{ init = localStorage.getItem('liqSym') || init }catch(e){}
 const qs = new URLSearchParams(location.search).get('s'); if(qs) init = qs.toUpperCase();
