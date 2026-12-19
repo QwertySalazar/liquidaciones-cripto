@@ -13,7 +13,17 @@ h1{font-size:17px;margin-bottom:8px}
 h1 span{color:#8b93a7;font-weight:400;font-size:12px}
 .bar{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 input,select,button{background:#161b26;color:#e6e9ef;border:1px solid #2a3142;border-radius:8px;padding:8px 10px;font-size:14px}
-input{width:120px;text-transform:uppercase}
+.symbtn{background:#161b26;border-color:#2a3142;min-width:110px;text-align:left}
+#srch{position:fixed;inset:0;background:#05070c;z-index:10;display:none;flex-direction:column;padding:10px;max-width:600px;margin:auto}
+#srch.on{display:flex}
+.srow{display:flex;gap:6px;margin-bottom:8px}
+#q{flex:1;font-size:16px;padding:10px 12px;text-transform:uppercase}
+#cls{background:#161b26;border-color:#2a3142}
+#list{overflow-y:auto;flex:1;-webkit-overflow-scrolling:touch}
+.it{display:flex;align-items:center;justify-content:space-between;padding:11px 8px;border-bottom:1px solid #1c2230;cursor:pointer}
+.it:active,.it:hover{background:#161b26}
+.it b{font-size:15px}.it small{color:#8b93a7;font-size:11px;display:block}
+.it .r{text-align:right}
 button{background:#2563eb;border-color:#2563eb;font-weight:600;cursor:pointer}
 label.chk{display:flex;align-items:center;gap:4px;font-size:12px;color:#8b93a7}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:8px}
@@ -41,12 +51,8 @@ td:nth-child(n+2){text-align:right}
 <h1>🔥 Mapa de Liquidaciones <span>· Binance Futuros</span></h1>
 
 <div class="bar">
-  <input id="sym" list="syms" value="BTCUSDT" autocomplete="off">
-  <datalist id="syms">
-    <option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option><option>XRPUSDT</option>
-    <option>BNBUSDT</option><option>DOGEUSDT</option><option>ADAUSDT</option><option>AVAXUSDT</option>
-    <option>LINKUSDT</option><option>SUIUSDT</option><option>LTCUSDT</option><option>PEPEUSDT</option>
-  </datalist>
+  <input id="sym" type="hidden" value="BTCUSDT">
+  <button id="symBtn" class="symbtn">🔍 <span id="symTxt">BTC</span> ▾</button>
   <select id="per" title="Temporalidad">
     <option value="5m">5m (~1,7 días)</option>
     <option value="15m" selected>15m (~5 días)</option>
@@ -89,6 +95,11 @@ td:nth-child(n+2){text-align:right}
 <b>Cómo funciona:</b> Binance no publica dónde están las liquidaciones, así que se <b>estiman</b>: cada vez que sube el Open Interest se asume que se abrieron posiciones nuevas al precio de esa vela, repartidas en long/short según el volumen comprador/vendedor y en apalancamientos 5x‑100x. Se calcula su precio de liquidación y se borran cuando el precio ya pasó por ahí. Cuando baja el OI se reducen en proporción.<br>
 Las zonas amarillas son "imanes" de precio frecuentes, pero <b>no es consejo financiero</b>. Los muros del order book pueden retirarse en cualquier momento.
 </p>
+
+<div id="srch">
+  <div class="srow"><input id="q" placeholder="Buscar cripto (ej. SOL, PEPE…)" autocomplete="off" autocapitalize="characters" spellcheck="false"><button id="cls">✕</button></div>
+  <div id="list"></div>
+</div>
 
 <script>
 const API = 'https://fapi.binance.com';
@@ -313,10 +324,45 @@ cv.addEventListener('pointerleave', ()=> tip.style.display='none');
 
 function setAuto(){ clearInterval(timer); if($('auto').checked) timer = setInterval(load, 60000); }
 $('go').onclick = load;
-$('sym').addEventListener('keydown', e=>{ if(e.key==='Enter') load(); });
 $('per').onchange = load; $('zoom').onchange = load; $('auto').onchange = setAuto;
 window.addEventListener('resize', draw);
-const q = new URLSearchParams(location.search).get('s'); if(q) $('sym').value = q.toUpperCase();
+
+// ---- buscador de criptos ----
+let ALL = [];
+const base = s => s.replace(/USDT$/,'');
+function setSym(s){ $('sym').value = s; $('symTxt').textContent = base(s); try{localStorage.setItem('liqSym', s)}catch(e){} }
+async function openSearch(){
+  $('srch').classList.add('on'); $('q').value = ''; $('q').focus();
+  if(!ALL.length){
+    $('list').innerHTML = '<p class="mut" style="padding:10px">Cargando criptos…</p>';
+    try{
+      const t = await api('/fapi/v1/ticker/24hr');
+      ALL = t.filter(x=>/^[A-Z0-9]+USDT$/.test(x.symbol) && +x.quoteVolume>0 && x.closeTime > Date.now()-864e5)
+             .map(x=>({s:x.symbol, p:+x.lastPrice, ch:+x.priceChangePercent, v:+x.quoteVolume}))
+             .sort((a,b)=>b.v-a.v);
+    }catch(e){ $('list').innerHTML = '<p class="dn" style="padding:10px">No se pudo cargar la lista</p>'; return; }
+  }
+  renderList();
+}
+function renderList(){
+  const q = $('q').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+  let r = q ? ALL.filter(x=>base(x.s).includes(q)) : ALL;
+  if(q) r = r.slice().sort((a,b)=> (base(b.s).startsWith(q)) - (base(a.s).startsWith(q)) || (base(b.s)===q) - (base(a.s)===q) || b.v-a.v);
+  r = r.slice(0,80);
+  $('list').innerHTML = r.length ? r.map(x=>`<div class="it" data-s="${x.s}"><div><b>${base(x.s)}</b><small>Vol 24h ${fmtUsd(x.v)}</small></div>
+    <div class="r">${fmtP(x.p)}<small class="${x.ch>=0?'up':'dn'}">${x.ch>=0?'+':''}${x.ch.toFixed(2)}%</small></div></div>`).join('')
+    : '<p class="mut" style="padding:10px">Sin resultados</p>';
+}
+function closeSearch(){ $('srch').classList.remove('on'); }
+$('symBtn').onclick = openSearch;
+$('cls').onclick = closeSearch;
+$('q').addEventListener('input', renderList);
+$('q').addEventListener('keydown', e=>{ if(e.key==='Enter'){ const f=$('list').querySelector('.it'); if(f) f.click(); } if(e.key==='Escape') closeSearch(); });
+$('list').addEventListener('click', e=>{ const it = e.target.closest('.it'); if(!it) return; setSym(it.dataset.s); closeSearch(); load(); });
+
+let init = 'BTCUSDT'; try{ init = localStorage.getItem('liqSym') || init }catch(e){}
+const qs = new URLSearchParams(location.search).get('s'); if(qs) init = qs.toUpperCase();
+setSym(init);
 setAuto(); load();
 </script>
 </body>
